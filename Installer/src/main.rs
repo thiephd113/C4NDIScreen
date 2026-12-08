@@ -43,6 +43,8 @@ enum Prompt {
         error: Option<String>,
         numbers: Vec<(u32, String)>,
         can_resend: bool,
+        /// Apple chưa gửi mã: phải chọn cách nhận mã trước khi nhập
+        choose_method: bool,
         code: String,
         tx: Option<oneshot::Sender<TwoFactorCallbackResponse>>,
     },
@@ -183,7 +185,9 @@ async fn device_watcher(m: Shared, ctx: egui::Context) {
 
 fn ask_2fa(m: &Shared, ctx: &egui::Context, p: TwoFactorCallbackParams) -> oneshot::Receiver<TwoFactorCallbackResponse> {
     let (tx, rx) = oneshot::channel();
-    let info = if p.sms && !p.unknown {
+    let info = if p.unknown {
+        "Chọn cách nhận mã xác thực 2 bước của Apple:".to_string()
+    } else if p.sms {
         let to = p
             .numbers
             .iter()
@@ -197,7 +201,7 @@ fn ask_2fa(m: &Shared, ctx: &egui::Context, p: TwoFactorCallbackParams) -> onesh
     let numbers = p
         .numbers
         .iter()
-        .filter(|n| Some(n.id) != p.selected_number_id)
+        .filter(|n| p.unknown || Some(n.id) != p.selected_number_id)
         .map(|n| (n.id, n.number_with_dial_code.clone()))
         .collect();
     update(m, ctx, |g| {
@@ -206,6 +210,7 @@ fn ask_2fa(m: &Shared, ctx: &egui::Context, p: TwoFactorCallbackParams) -> onesh
             error: p.last_error.clone(),
             numbers,
             can_resend: !p.unknown,
+            choose_method: p.unknown,
             code: String::new(),
             tx: Some(tx),
         })
@@ -233,7 +238,26 @@ fn ask_certs(m: &Shared, ctx: &egui::Context, certs: Vec<DevelopmentCertificate>
     rx
 }
 
+/// Bỏ các dòng vị trí mã nguồn (…\\.rs:123) và ký tự khung của báo lỗi rootcause
+fn clean_report(e: &str) -> String {
+    let lines: Vec<String> = e
+        .lines()
+        .map(|l| l.trim().trim_start_matches(|c: char| "●•├└╰│─ ".contains(c)).trim().to_string())
+        .filter(|l| !l.is_empty())
+        .filter(|l| !(l.contains(".rs:") || l.contains(".cargo") || l.contains("registry")))
+        .collect();
+    let mut out: Vec<String> = vec![];
+    for l in lines {
+        if !out.contains(&l) {
+            out.push(l);
+        }
+    }
+    out.join("\n")
+}
+
 fn explain_error(e: &str) -> String {
+    let cleaned = clean_report(e);
+    let e = cleaned.as_str();
     let lower = e.to_lowercase();
     let hint = if lower.contains("developer mode") || lower.contains("devmode") {
         "Bật Chế độ nhà phát triển trên iPhone (Cài đặt › Quyền riêng tư & Bảo mật) rồi thử lại."
@@ -243,6 +267,8 @@ fn explain_error(e: &str) -> String {
         "Apple ID miễn phí giới hạn 10 App ID mỗi 7 ngày. Đợi vài ngày hoặc dùng Apple ID khác."
     } else if lower.contains("pair") || lower.contains("trust") {
         "Mở khoá iPhone và bấm \"Tin cậy máy tính này\", rồi thử lại."
+    } else if lower.contains("2fa") || lower.contains("code") || lower.contains("method") {
+        "Xác thực 2 bước chưa thành công. Bấm Thử lại, chọn cách nhận mã (thiết bị hoặc SMS) rồi nhập đúng mã 6 số mới nhất."
     } else if lower.contains("password") || lower.contains("credential") || lower.contains("401") || lower.contains("-20101") {
         "Kiểm tra lại email và mật khẩu Apple ID."
     } else {
@@ -488,7 +514,10 @@ fn demo_state(m: &Shared, demo: &str) {
         "failed" => g.job = Job::Failed(explain_error("Developer mode is not enabled on this device")),
         "2fa" => { g.job = Job::Running; g.stage = "Đang đăng nhập Apple ID…".into();
             g.prompt = Some(Prompt::TwoFactor { info: "Apple đã gửi mã 6 số tới iPhone/iPad/Mac đăng nhập cùng Apple ID.\nBấm \"Cho phép\" trên thiết bị đó để xem mã.".into(),
-                error: None, numbers: vec![(1, "+84 •••• ••• 113".into())], can_resend: true, code: String::new(), tx: None }); }
+                error: None, numbers: vec![(1, "+84 •••• ••• 113".into())], can_resend: true, choose_method: false, code: String::new(), tx: None }); }
+        "2fa-choose" => { g.job = Job::Running; g.stage = "Đang đăng nhập Apple ID…".into();
+            g.prompt = Some(Prompt::TwoFactor { info: "Chọn cách nhận mã xác thực 2 bước của Apple:".into(),
+                error: None, numbers: vec![(1, "+84 •••• ••• 113".into())], can_resend: false, choose_method: true, code: String::new(), tx: None }); }
         "certs" => { g.job = Job::Running;
             g.prompt = Some(Prompt::Certs { certs: vec![("Apple Development: thiephd113".into(), "Sideloadly".into(), "1".into()), ("Apple Development: thiephd113".into(), "C4NDI-Windows".into(), "2".into())], picked: vec![true, false], tx: None }); }
         _ => {}
@@ -695,44 +724,62 @@ impl eframe::App for App {
             egui::Modal::new(egui::Id::unique("prompt")).show(ctx, |ui| {
                 ui.set_width(380.0);
                 match prompt {
-                    Prompt::TwoFactor { info, error, numbers, can_resend, code, tx } => {
+                    Prompt::TwoFactor { info, error, numbers, can_resend, choose_method, code, tx } => {
                         ui.label(bold("Xác thực 2 bước", 18.0));
                         ui.label(info.as_str());
                         if let Some(e) = error {
-                            ui.label(RichText::new(e.as_str()).color(ACCENT));
+                            ui.label(RichText::new(clean_report(e)).color(ACCENT));
                         }
-                        let resp = ui.add(
-                            egui::TextEdit::singleline(code)
-                                .hint_text("Mã 6 số")
-                                .font(egui::FontId::proportional(24.0))
-                                .margin(egui::Margin::symmetric(10, 8))
-                                .background_color(Color32::from_rgb(0xF1, 0xF2, 0xF4))
-                                .desired_width(f32::INFINITY),
-                        );
-                        resp.request_focus();
-                        let digits: String = code.chars().filter(|c| c.is_ascii_digit()).take(6).collect();
-                        let ready = digits.len() == 6;
-                        let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                         let mut answer: Option<TwoFactorCallbackResponse> = None;
-                        if primary_button(ui, "Xác nhận", ready) || (enter && ready) {
-                            answer = Some(TwoFactorCallbackResponse::SubmitCode(digits.clone()));
-                        }
-                        ui.horizontal_wrapped(|ui| {
-                            if *can_resend && ui.button("Gửi lại mã").clicked() {
-                                answer = Some(TwoFactorCallbackResponse::ResendCode);
-                            }
-                            if ui.button("Gửi tới thiết bị").clicked() {
+                        if *choose_method {
+                            // Apple chưa gửi mã: cho chọn kênh nhận
+                            if primary_button(ui, "Gửi mã tới iPhone / iPad / Mac", true) {
                                 answer = Some(TwoFactorCallbackResponse::SendToDevices);
                             }
                             for (id, num) in numbers.iter() {
-                                if ui.button(format!("SMS {num}")).clicked() {
+                                let btn = egui::Button::new(RichText::new(format!("Gửi SMS tới {num}")).size(15.0))
+                                    .min_size(Vec2::new(ui.available_width(), 38.0))
+                                    .corner_radius(8.0);
+                                if ui.add(btn).clicked() {
                                     answer = Some(TwoFactorCallbackResponse::SendSms(*id));
                                 }
                             }
                             if ui.button("Huỷ").clicked() {
                                 answer = Some(TwoFactorCallbackResponse::Abort);
                             }
-                        });
+                        } else {
+                            let resp = ui.add(
+                                egui::TextEdit::singleline(code)
+                                    .hint_text("Mã 6 số")
+                                    .font(egui::FontId::proportional(24.0))
+                                    .margin(egui::Margin::symmetric(10, 8))
+                                    .background_color(Color32::from_rgb(0xF1, 0xF2, 0xF4))
+                                    .desired_width(f32::INFINITY),
+                            );
+                            resp.request_focus();
+                            let digits: String = code.chars().filter(|c| c.is_ascii_digit()).take(6).collect();
+                            let ready = digits.len() == 6;
+                            let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            if primary_button(ui, "Xác nhận", ready) || (enter && ready) {
+                                answer = Some(TwoFactorCallbackResponse::SubmitCode(digits.clone()));
+                            }
+                            ui.horizontal_wrapped(|ui| {
+                                if *can_resend && ui.button("Gửi lại mã").clicked() {
+                                    answer = Some(TwoFactorCallbackResponse::ResendCode);
+                                }
+                                if ui.button("Gửi tới thiết bị").clicked() {
+                                    answer = Some(TwoFactorCallbackResponse::SendToDevices);
+                                }
+                                for (id, num) in numbers.iter() {
+                                    if ui.button(format!("SMS {num}")).clicked() {
+                                        answer = Some(TwoFactorCallbackResponse::SendSms(*id));
+                                    }
+                                }
+                                if ui.button("Huỷ").clicked() {
+                                    answer = Some(TwoFactorCallbackResponse::Abort);
+                                }
+                            });
+                        }
                         if let Some(a) = answer {
                             if let Some(t) = tx.take() {
                                 let _ = t.send(a);

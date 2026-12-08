@@ -421,6 +421,7 @@ struct App {
     custom_ipa: Option<PathBuf>,
     show_log: bool,
     ctx: egui::Context,
+    logo: Option<egui::TextureHandle>,
 }
 
 impl App {
@@ -478,6 +479,10 @@ impl App {
             custom_ipa,
             show_log: false,
             ctx: cc.egui_ctx.clone(),
+            logo: eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon-256.png")).ok().map(|ic| {
+                let img = egui::ColorImage::from_rgba_unmultiplied([ic.width as usize, ic.height as usize], &ic.rgba);
+                cc.egui_ctx.load_texture("logo", img, egui::TextureOptions::LINEAR)
+            }),
         }
     }
 
@@ -681,9 +686,17 @@ impl eframe::App for App {
         egui::Panel::top("header")
             .frame(egui::Frame::new().fill(Color32::from_rgb(0x1F, 0x23, 0x29)).inner_margin(egui::Margin::symmetric(20, 16)))
             .show(root, |ui| {
-                ui.label(RichText::new("C4 STUDIO").color(Color32::from_gray(170)).size(12.0));
-                ui.label(bold(APP_NAME, 24.0).color(Color32::WHITE));
-                ui.label(RichText::new("Cài app phát màn hình NDI / RTMP lên iPhone, iPad").color(Color32::from_gray(200)).size(14.0));
+                ui.horizontal(|ui| {
+                    if let Some(tex) = &self.logo {
+                        ui.add(egui::Image::new((tex.id(), Vec2::splat(64.0))));
+                        ui.add_space(6.0);
+                    }
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new("C4 STUDIO").color(Color32::from_gray(170)).size(12.0));
+                        ui.label(bold(APP_NAME, 24.0).color(Color32::WHITE));
+                        ui.label(RichText::new("Cài app phát màn hình NDI / RTMP lên iPhone, iPad").color(Color32::from_gray(200)).size(14.0));
+                    });
+                });
             });
 
         egui::Panel::bottom("footer").show(root, |ui| {
@@ -1043,7 +1056,8 @@ fn main() -> eframe::Result<()> {
             .with_title("C4 NDI Screen – Cài đặt lên iPhone")
             .with_inner_size([560.0, 660.0])
             .with_min_inner_size([480.0, 560.0])
-            .with_drag_and_drop(true),
+            .with_drag_and_drop(true)
+            .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon-256.png")).unwrap_or_default()),
         ..Default::default()
     };
     eframe::run_native("C4 NDI Screen Installer", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))

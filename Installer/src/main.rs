@@ -30,6 +30,24 @@ const APP_NAME: &str = "C4 NDI Screen";
 const KEYRING_SERVICE: &str = "C4NDI-Installer";
 const KEYRING_USER: &str = "apple-account";
 
+/// Máy chủ anisette công khai (giả lập dữ liệu thiết bị Apple để đăng nhập), thử theo thứ tự
+const ANISETTE_SERVERS: [&str; 5] = [
+    "https://ani.iloader.app",
+    "https://ani.sidestore.io",
+    "https://ani.sidestore.app",
+    "https://ani.sidestore.zip",
+    "https://ani.846969.xyz",
+];
+
+/// Tên chứng chỉ theo tên máy tính, để khi thu hồi biết chứng chỉ của máy nào
+fn machine_name() -> String {
+    let n = std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or_else(|_| "Windows".into());
+    let n: String = n.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(30).collect();
+    format!("C4NDI-{}", if n.is_empty() { "Windows".to_string() } else { n })
+}
+
 const ACCENT: Color32 = Color32::from_rgb(0xC8, 0x10, 0x2E);
 const OK_GREEN: Color32 = Color32::from_rgb(0x2E, 0x8B, 0x57);
 const WARN_BG: Color32 = Color32::from_rgb(0xFF, 0xF4, 0xE5);
@@ -259,7 +277,9 @@ fn explain_error(e: &str) -> String {
     let cleaned = clean_report(e);
     let e = cleaned.as_str();
     let lower = e.to_lowercase();
-    let hint = if lower.contains("developer mode") || lower.contains("devmode") {
+    let hint = if lower.contains("anisette") {
+        "Không kết nối được máy chủ xác thực. Kiểm tra Internet; tắt VPN, proxy hoặc phần mềm chặn quảng cáo/tường lửa đang chặn tool, rồi bấm Thử lại."
+    } else if lower.contains("developer mode") || lower.contains("devmode") {
         "Bật Chế độ nhà phát triển trên iPhone (Cài đặt › Quyền riêng tư & Bảo mật) rồi thử lại."
     } else if lower.contains("maximum") && lower.contains("app") {
         "Apple ID miễn phí chỉ cho 3 app tự cài cùng lúc: gỡ bớt app tự cài khác trên iPhone."
@@ -295,24 +315,51 @@ async fn install_job(
     });
 
     let result: Result<(), String> = async {
-        let anisette = RemoteV3AnisetteProvider::default_provider()
-            .map_err(|e| format!("Không khởi tạo được anisette: {e}"))?
-            .set_serial_number("2".to_string());
-
-        let (m2, c2) = (m.clone(), ctx.clone());
-        let mut account = AppleAccount::builder(&email)
-            .anisette_provider(anisette)
-            .login(&password, move |p: TwoFactorCallbackParams| {
-                let rx = ask_2fa(&m2, &c2, p);
-                async move { Ok::<_, Report>(rx.await.unwrap_or(TwoFactorCallbackResponse::Abort)) }
-            })
-            .await
-            .map_err(|e| {
-                if from_saved {
-                    forget_credentials();
+        // Thử lần lượt các máy chủ anisette (máy chủ đầu lỗi thì chuyển máy chủ dự phòng)
+        let mut account: Option<AppleAccount> = None;
+        let mut last_err = String::new();
+        for (i, url) in ANISETTE_SERVERS.iter().enumerate() {
+            update(&m, &ctx, |g| {
+                g.stage = if i == 0 {
+                    "Đang đăng nhập Apple ID…".into()
+                } else {
+                    format!("Đang đăng nhập Apple ID… (máy chủ dự phòng {i})")
                 }
-                format!("Đăng nhập Apple ID thất bại: {e}")
-            })?;
+            });
+            let anisette = RemoteV3AnisetteProvider::default_provider()
+                .map_err(|e| format!("Không khởi tạo được anisette: {e}"))?
+                .set_url(url)
+                .set_serial_number("2".to_string());
+            let (m2, c2) = (m.clone(), ctx.clone());
+            let res = AppleAccount::builder(&email)
+                .anisette_provider(anisette)
+                .login(&password, move |p: TwoFactorCallbackParams| {
+                    let rx = ask_2fa(&m2, &c2, p);
+                    async move { Ok::<_, Report>(rx.await.unwrap_or(TwoFactorCallbackResponse::Abort)) }
+                })
+                .await;
+            match res {
+                Ok(a) => {
+                    account = Some(a);
+                    break;
+                }
+                Err(e) => {
+                    let msg = format!("{e}");
+                    if msg.to_lowercase().contains("anisette") {
+                        tracing::warn!("Máy chủ {url} lỗi, thử máy chủ khác");
+                        last_err = msg;
+                        continue;
+                    }
+                    if from_saved {
+                        forget_credentials();
+                    }
+                    return Err(format!("Đăng nhập Apple ID thất bại: {msg}"));
+                }
+            }
+        }
+        let mut account = account.ok_or_else(|| {
+            format!("Không kết nối được máy chủ xác thực (anisette) nào: {last_err}")
+        })?;
 
         if remember && !from_saved {
             save_credentials(&email, &password);
@@ -331,7 +378,7 @@ async fn install_job(
                 async move { Ok::<_, Report>(rx.await.unwrap_or(None)) }
             }))
             .storage(Box::new(KeyringStorage::new(KEYRING_SERVICE.to_string())))
-            .machine_name("C4NDI-Windows".to_string())
+            .machine_name(machine_name())
             .build();
 
         let (m4, c4) = (m.clone(), ctx.clone());

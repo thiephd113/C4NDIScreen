@@ -4,3 +4,8 @@ out/
 *.ipa
 ndi.pkg
 .DS_Store
+
+# File phát hành để ở thư mục gốc, không đưa lên repo
+/*.exe
+/*.zip
+/*.pdf

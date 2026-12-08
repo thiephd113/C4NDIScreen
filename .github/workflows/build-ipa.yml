@@ -81,10 +81,19 @@ jobs:
           Copy-Item target/release/C4NDI-Installer.exe ../C4NDI-Installer.exe
           Copy-Item C4NDIScreen.ipa ../C4NDIScreen.ipa
 
+      - name: Đóng gói bộ cài cho nhân viên (exe + PDF hướng dẫn)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pkg | Out-Null
+          Copy-Item C4NDI-Installer.exe pkg/
+          Copy-Item "Docs/Huong dan cai C4 NDI Screen.pdf" pkg/
+          Compress-Archive -Path pkg/* -DestinationPath "C4NDIScreen-BoCaiDat.zip" -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: C4NDI-Installer
           path: |
+            C4NDIScreen-BoCaiDat.zip
             C4NDI-Installer.exe
             C4NDIScreen.ipa
 
@@ -93,5 +102,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            C4NDIScreen-BoCaiDat.zip
             C4NDI-Installer.exe
             C4NDIScreen.ipa

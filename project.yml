@@ -1,0 +1,88 @@
+name: C4NDIScreen
+options:
+  bundleIdPrefix: vn.c4studio
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: ""            # điền Team ID Apple Developer của bạn (hoặc chọn trong Xcode)
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_BITCODE: NO
+
+targets:
+  C4NDIScreen:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: C4 NDI Screen
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationPortraitUpsideDown
+        NSLocalNetworkUsageDescription: Cần quyền mạng cục bộ để phát màn hình qua NDI tới vMix/OBS/ATEM trong cùng mạng.
+        NSBonjourServices: [_ndi._tcp]
+        NSMicrophoneUsageDescription: Dùng micro khi bạn chọn nguồn âm thanh là micro.
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.security.application-groups: [group.vn.c4studio.ndiscreen]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: vn.c4studio.ndiscreen
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+    dependencies:
+      - target: NDIBroadcast
+      - sdk: ReplayKit.framework
+      - sdk: Network.framework
+
+  NDIBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Broadcast
+      - Shared
+    info:
+      path: Broadcast/Info.plist
+      properties:
+        CFBundleDisplayName: C4 NDI Screen
+        NSLocalNetworkUsageDescription: Cần quyền mạng cục bộ để phát màn hình qua NDI.
+        NSBonjourServices: [_ndi._tcp]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    entitlements:
+      path: Broadcast/Broadcast.entitlements
+      properties:
+        com.apple.security.application-groups: [group.vn.c4studio.ndiscreen]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: vn.c4studio.ndiscreen.broadcast
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_OBJC_BRIDGING_HEADER: Broadcast/NDIBroadcast-Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(SRCROOT)/Vendor/NDI/include
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/Vendor/NDI/lib
+        OTHER_LDFLAGS: [-lndi_ios, -lc++]
+        SUPPORTED_PLATFORMS: iphoneos   # thư viện NDI iOS chỉ có bản cho máy thật
+    dependencies:
+      - sdk: ReplayKit.framework
+      - sdk: VideoToolbox.framework
+      - sdk: Accelerate.framework
+      - sdk: CoreMedia.framework
+      - sdk: CoreVideo.framework
+      - sdk: AVFoundation.framework
+      - sdk: libc++.tbd

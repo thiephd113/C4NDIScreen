@@ -1,0 +1,6 @@
+*.xcodeproj/
+build/
+out/
+*.ipa
+ndi.pkg
+.DS_Store

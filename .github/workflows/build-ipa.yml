@@ -1,0 +1,97 @@
+name: Build IPA + Windows installer
+
+# Chạy tay (tab Actions → Run workflow) hoặc khi đẩy tag dạng v1.0, v1.1…
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  ios:
+    runs-on: macos-15
+    env:
+      # Có thể ghi đè bằng Repository variable NDI_SDK_URL (Settings → Secrets and variables → Actions → Variables)
+      NDI_SDK_URL: ${{ vars.NDI_SDK_URL || 'https://downloads.ndi.tv/SDK/NDI_SDK_Mac/Install_NDI_SDK_v6_Apple.pkg' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cài NDI SDK for Apple (bỏ qua nếu đã commit sẵn vào Vendor/NDI)
+        run: |
+          if [ -f Vendor/NDI/lib/libndi_ios.a ]; then
+            echo "Dùng NDI SDK trong repo"
+          else
+            curl -fL --retry 3 -o ndi.pkg "$NDI_SDK_URL"
+            sudo installer -pkg ndi.pkg -target /
+          fi
+
+      - name: Tạo project
+        run: |
+          chmod +x Scripts/setup.sh
+          ./Scripts/setup.sh
+
+      - name: Build (không ký)
+        run: |
+          xcodebuild \
+            -project C4NDIScreen.xcodeproj \
+            -scheme C4NDIScreen \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -quiet build
+
+      - name: Ký ad-hoc kèm entitlements + đóng gói IPA
+        run: |
+          APP=build/Build/Products/Release-iphoneos/C4NDIScreen.app
+          codesign -f -s - --entitlements Broadcast/Broadcast.entitlements "$APP/PlugIns/NDIBroadcast.appex"
+          codesign -f -s - --entitlements App/App.entitlements "$APP"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          (cd out && zip -qry ../C4NDIScreen.ipa Payload)
+          ls -lh C4NDIScreen.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: C4NDIScreen.ipa
+
+  windows:
+    needs: ios
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ipa
+          path: Installer
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build C4NDI-Installer.exe (nhúng sẵn IPA)
+        working-directory: Installer
+        shell: pwsh
+        run: |
+          $env:C4_EMBED_IPA = (Resolve-Path C4NDIScreen.ipa).Path
+          cargo build --release
+          Copy-Item target/release/C4NDI-Installer.exe ../C4NDI-Installer.exe
+          Copy-Item C4NDIScreen.ipa ../C4NDIScreen.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: C4NDI-Installer
+          path: |
+            C4NDI-Installer.exe
+            C4NDIScreen.ipa
+
+      - name: Đăng Release (khi build từ tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            C4NDI-Installer.exe
+            C4NDIScreen.ipa

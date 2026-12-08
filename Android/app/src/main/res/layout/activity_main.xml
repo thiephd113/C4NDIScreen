@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingTop="12dp"
+            android:paddingBottom="16dp">
+
+            <ImageView
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:contentDescription="@null"
+                android:src="@drawable/logo" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.15"
+                    android:text="C4 STUDIO"
+                    android:textColor="@color/muted"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="C4 NDI Screen"
+                    android:textColor="@color/text"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Trạng thái -->
+        <LinearLayout style="@style/Card">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/statusDot"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:background="@drawable/dot" />
+
+                <TextView
+                    android:id="@+id/statusTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:text="Chưa phát"
+                    android:textColor="@color/text"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/statusDetail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="@color/muted"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/startButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="12dp"
+                android:backgroundTint="@color/accent"
+                android:text="Bắt đầu phát NDI"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView style="@style/Header" android:text="NDI &amp; CHUNG" />
+
+        <LinearLayout style="@style/Card">
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/ndiSwitch"
+                style="@style/Row"
+                android:text="Phát NDI" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="Tên nguồn NDI">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/sourceName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text"
+                    android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <TextView style="@style/Label" android:text="Độ phân giải NDI" />
+            <Spinner android:id="@+id/resolution" style="@style/Picker" />
+
+            <TextView style="@style/Label" android:text="Khung hình/giây" />
+            <Spinner android:id="@+id/fps" style="@style/Picker" />
+
+            <TextView style="@style/Label" android:text="Âm thanh" />
+            <Spinner android:id="@+id/audio" style="@style/Picker" />
+        </LinearLayout>
+
+        <TextView style="@style/Footer" android:text="Độ phân giải áp dụng cho NDI; fps và âm thanh dùng chung cho NDI và RTMP. Âm thanh ứng dụng cần Android 10 trở lên." />
+
+        <TextView style="@style/Header" android:text="RTMP (FACEBOOK / YOUTUBE / SERVER RIÊNG)" />
+
+        <LinearLayout style="@style/Card">
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/rtmpSwitch"
+                style="@style/Row"
+                android:text="Đẩy RTMP" />
+
+            <LinearLayout
+                android:id="@+id/rtmpGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="rtmp://server/app hoặc rtmps://…">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/rtmpServer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textUri"
+                        android:maxLines="1" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="Stream key"
+                    app:endIconMode="password_toggle"
+                    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/rtmpKey"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textPassword"
+                        android:maxLines="1" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/fillFacebook"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Facebook"
+                        android:textAllCaps="false" />
+
+                    <Button
+                        android:id="@+id/fillYoutube"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="YouTube"
+                        android:textAllCaps="false" />
+
+                    <Button
+                        android:id="@+id/fillCustom"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="MediaMTX"
+                        android:textAllCaps="false" />
+                </LinearLayout>
+
+                <TextView style="@style/Label" android:text="Khung hình" />
+                <Spinner android:id="@+id/canvas" style="@style/Picker" />
+
+                <TextView style="@style/Label" android:text="Bitrate" />
+                <Spinner android:id="@+id/bitrate" style="@style/Picker" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView style="@style/Footer" android:text="Màn hình được đặt vừa vào khung đã chọn, phần thừa là viền đen. Livestream bán hàng dạng dọc thì chọn khung Dọc." />
+
+        <TextView style="@style/Header" android:text="LƯU Ý" />
+
+        <TextView
+            style="@style/Footer"
+            android:text="• Cài đặt áp dụng từ lần bấm phát tiếp theo.\n• Full NDI 1080p30 cần khoảng 100–130 Mbps: dùng Wi‑Fi 5 GHz/6 GHz gần router.\n• Khi phát, Android hiện thông báo “đang ghi màn hình”; dừng phát ngay trong thông báo đó.\n• Một số app (phim, ngân hàng) chặn ghi màn hình và sẽ hiện màu đen.\n\nNDI® là thương hiệu đã đăng ký của Vizrt NDI AB." />
+    </LinearLayout>
+</ScrollView>
